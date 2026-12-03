@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoramento de Temperatura e Umidade · ERJ · SEDEC-RJ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="dados_inmet_rj.js"></script>
+<style>
+:root{--navy:#0B2545;--navy2:#13315C;--orange:#FF6E1F;--lblue:#B0C8E0;--bg:#F4F6F9;--card:#fff;
+--txt:#1C2B3F;--mut:#5B6676;--line:#D5DCE6;--red:#DC2626;--yel:#F5B800;--blue:#2896E1;--ok:#0F8A5F;
+--calor:#DC2626;--calorbg:#FDE4E1;--seca:#B7791F;--secabg:#FFF1CC;--ambos:#7F1D1D;--normbg:#E3F3EA;--semdado:#EEF1F5}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+header{position:sticky;top:0;z-index:1000;background:var(--navy);color:#fff}
+header nav{border-top:1px solid #1d3a63;border-bottom:4px solid var(--orange)}
+.hd{max-width:1280px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.kicker{color:var(--orange);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+h1{font-size:19px;margin:2px 0 0;font-weight:700}
+.hdr-r{font-size:11.5px;color:var(--lblue);text-align:right;line-height:1.45}
+.hdr-r b{color:#fff}
+#selo{display:inline-block;margin-top:3px;padding:2px 9px;border-radius:20px;font-weight:700;font-size:11px;background:#1d4a80;color:#fff}
+#selo.al{background:var(--red);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(220,38,38,.25)}}
+nav{background:var(--navy2)}
+.nv{max-width:1280px;margin:0 auto;display:flex;overflow-x:auto;scrollbar-width:none}
+.nv button{background:none;border:0;color:#D6E2F0;padding:11px 15px;font:600 13px "Segoe UI",Arial;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+.nv button .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2a4a75;color:#fff;font-size:11px;margin-right:7px}
+.nv button.on{color:#fff;border-bottom-color:var(--orange)}
+.nv button.on .n{background:var(--orange)}
+main{max-width:1280px;margin:0 auto;padding:18px}
+.tela{display:none;animation:fd .25s}
+.tela.on{display:block}
+@keyframes fd{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.hero{position:relative;overflow:hidden;border-radius:14px;padding:26px 28px;color:#fff;background:linear-gradient(120deg,var(--navy),var(--navy2) 55%,#1d4a80)}
+.hero:after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:rgba(255,110,31,.22)}
+.hero h2{font-size:29px;margin:6px 0 8px;position:relative;z-index:1}
+.hero p{color:#D6E2F0;max-width:820px;margin:0;line-height:1.55;position:relative;z-index:1}
+.facts{display:flex;flex-wrap:wrap;gap:26px;margin-top:16px;position:relative;z-index:1}
+.facts div{font-size:11px;color:var(--lblue);text-transform:uppercase;letter-spacing:.06em}
+.facts b{display:block;color:#fff;font-size:16px;text-transform:none;letter-spacing:0;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
+.kpi{background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:12px;padding:14px 16px}
+.kpi .v{font-size:28px;font-weight:800;color:var(--navy);line-height:1.1}
+.kpi .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.kpi .s{font-size:12px;color:var(--mut);margin-top:4px}
+h3{color:var(--navy);margin:22px 0 10px;font-size:17px}
+h3:first-child{margin-top:0}
+.nota{background:#F7F9FC;border-left:3px solid var(--orange);padding:10px 14px;font-size:13px;border-radius:0 8px 8px 0;line-height:1.5;margin:12px 0}
+.banner{border-radius:12px;padding:14px 18px;margin:14px 0;display:flex;gap:14px;align-items:flex-start;line-height:1.5}
+.banner.al{background:#FEE2E2;border:1px solid #FCA5A5;color:#7F1D1D}
+.banner.ok{background:#E3F3EA;border:1px solid #9BD3B4;color:#0B5137}
+.banner.info{background:#E8F1FB;border:1px solid var(--lblue);color:var(--navy)}
+.banner .ic{font-size:24px;line-height:1}
+.atal{cursor:pointer;transition:.15s;border-left:4px solid var(--orange)}
+.atal:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(11,37,69,.1)}
+.atal b{color:var(--navy);display:block;margin-bottom:4px}
+.atal span{color:var(--mut);font-size:13px}
+.btn{border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:8px 14px;font:600 13px "Segoe UI",Arial;cursor:pointer}
+.btn.sec{background:#fff;color:var(--navy)}
+.btn.or{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.dg{background:#fff;color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+.nav2{display:flex;justify-content:space-between;margin-top:22px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ctrl label{font-size:12px;color:var(--mut);font-weight:600}
+select,input[type=date],input[type=number],input[type=text],textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:13px "Segoe UI",Arial;color:var(--txt);background:#fff}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--navy);padding:7px 12px;font:600 12.5px "Segoe UI",Arial;cursor:pointer}
+.seg button.on{background:var(--navy);color:#fff}
+#mapa{height:600px;border-radius:12px;border:1px solid var(--line)}
+.mk{border-radius:12px;padding:2px 6px;font:700 11.5px "Segoe UI",Arial;color:#111;border:1.5px solid rgba(0,0,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.35);white-space:nowrap;text-align:center}
+.mk.al{border:2.5px solid #fff;outline:2px solid var(--red)}
+.leg{background:#fff;border-radius:10px;padding:8px 10px;font-size:11.5px;line-height:1.6;box-shadow:0 1px 5px rgba(0,0,0,.3)}
+.leg i{display:inline-block;width:14px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}
+.pp h4{margin:0 0 6px;color:var(--navy);font-size:15px}
+.pp table{font-size:12px;border-collapse:collapse}.pp td{padding:2px 8px 2px 0}.pp td:first-child{color:var(--mut)}
+/* calendário */
+.calhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.calhd h4{margin:0;font-size:20px;color:var(--navy)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .dow{font-size:11px;font-weight:700;color:var(--mut);text-align:center;text-transform:uppercase;padding:4px 0}
+.dia{min-height:92px;border-radius:10px;border:1px solid var(--line);padding:6px 7px;background:var(--semdado);cursor:pointer;position:relative;font-size:12px;transition:.12s}
+.dia:hover{box-shadow:0 4px 12px rgba(11,37,69,.14)}
+.dia.vazio{background:transparent;border:0;cursor:default}
+.dia .d{font-weight:800;color:var(--navy);font-size:14px}
+.dia .x{margin-top:3px;line-height:1.35;color:var(--txt)}
+.dia .x b{font-weight:700}
+.dia.norm{background:var(--normbg);border-color:#9BD3B4}
+.dia.calor{background:var(--calorbg);border-color:#F3A29A}
+.dia.seca{background:var(--secabg);border-color:#EBC66A}
+.dia.ambos{background:linear-gradient(135deg,var(--calorbg) 50%,var(--secabg) 50%);border:2px solid var(--ambos)}
+.dia.hoje{outline:3px solid var(--orange);outline-offset:1px}
+.dia .tag{position:absolute;right:6px;top:6px;font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;color:#fff}
+.tag.t{background:var(--calor)}.tag.u{background:var(--seca)}.tag.p{background:var(--mut)}
+.dia .tags{position:absolute;right:5px;top:5px;display:flex;gap:3px}.dia .tags .tag{position:static}
+.calleg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin-top:12px;color:var(--mut)}
+.calleg i{display:inline-block;width:16px;height:14px;border-radius:4px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}
+/* tabela */
+.tw{overflow-x:auto;border-radius:10px;border:1px solid var(--line)}
+table.t{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+table.t th{background:var(--navy);color:#fff;text-align:left;padding:8px 10px;font-weight:600;white-space:nowrap;position:sticky;top:0}
+table.t td{padding:7px 10px;border-top:1px solid #EDF1F6;white-space:nowrap}
+table.t tr:nth-child(even) td{background:#F8FAFC}
+table.t tr.clk{cursor:pointer}table.t tr.clk:hover td{background:#EEF4FB}
+.chip{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700}
+.chip.t{background:var(--calorbg);color:var(--calor)}.chip.u{background:var(--secabg);color:#8a5a00}.chip.ok{background:var(--normbg);color:var(--ok)}.chip.nd{background:var(--semdado);color:var(--mut)}
+.val{font-weight:700}
+.val.t{color:var(--calor)}.val.u{color:#9a6400}
+table.t input{width:80px}
+.ser{width:100%;height:auto}
+.modal{position:fixed;inset:0;background:rgba(5,15,30,.88);z-index:3000;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px;position:relative}
+.mbox .fx{position:absolute;right:12px;top:10px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--mut)}
+.mbox h4{margin:0 0 4px;color:var(--navy);font-size:19px}
+.demo{background:repeating-linear-gradient(45deg,#FFF4D6,#FFF4D6 10px,#FFEBB3 10px,#FFEBB3 20px);border:2px dashed #C08A00;color:#6B4A00;font-weight:800;text-align:center;padding:8px;border-radius:10px;margin-bottom:12px;display:none}
+ol.num{list-style:none;padding:0;margin:0;counter-reset:n}
+ol.num li{counter-increment:n;position:relative;padding:4px 0 10px 40px;line-height:1.5}
+ol.num li:before{content:counter(n);position:absolute;left:0;top:2px;width:27px;height:27px;border-radius:50%;background:var(--orange);color:#fff;font-weight:800;display:grid;place-items:center;font-size:13px}
+code{background:#EEF1F5;padding:1px 5px;border-radius:4px;font-size:12px}
+footer{text-align:center;font-size:12px;color:var(--mut);padding:24px 16px 34px;line-height:1.6}
+footer a{color:var(--navy2)}
+.mut{color:var(--mut)}.small{font-size:12px}
+@media(max-width:900px){.g4{grid-template-columns:1fr 1fr}.g3,.g2{grid-template-columns:1fr}#mapa{height:470px}.hdr-r{display:none}}
+@media(max-width:560px){.hero h2{font-size:22px}.g4{grid-template-columns:1fr 1fr}.dia{min-height:64px;font-size:10px;padding:4px}.dia .x .lb{display:none}.cal{gap:3px}.dia .tags{display:none}main{padding:12px}}
+@media print{header,nav,.nav2,.ctrl,.btn,.noprint{display:none!important}.tela{display:block!important;page-break-after:always}.tela.so{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="hd">
+ <div><div class="kicker">SEDEC-RJ · Monitoramento Meteorológico</div>
+ <h1>Temperatura Máxima e Umidade Mínima · Estado do RJ</h1></div>
+ <div class="hdr-r"><b>Fonte: INMET</b> · estações automáticas<br>SUOP · GIGR-SEIF<br><span id="selo">—</span></div>
+</div>
+<nav><div class="nv" id="nv"></div></nav></header>
+
+<main>
+<div class="demo" id="demoBar">DADOS FICTÍCIOS DE DEMONSTRAÇÃO — não usar para decisão · <a href="#" onclick="sairDemo();return false">sair da demonstração</a></div>
+
+<!-- 1 INÍCIO -->
+<section class="tela" data-t="Início">
+ <div class="hero">
+  <div class="kicker">Calor extremo · Baixa umidade</div>
+  <h2>Painel Diário de Extremos de Temperatura e Umidade</h2>
+  <p>Acompanhamento diário da <b>temperatura máxima</b> e da <b>umidade relativa mínima</b> nas estações automáticas do INMET no Estado do Rio de Janeiro, com <b>alerta</b> sempre que alguma estação registrar <b>temperatura acima de 35 °C</b> e/ou <b>umidade abaixo de 30%</b>.</p>
+  <div class="facts">
+   <div>Último dia com dados<b id="fDia">—</b></div>
+   <div>Estações monitoradas<b id="fEst">—</b></div>
+   <div>Modo de atualização<b id="fModo">—</b></div>
+   <div>Atualizado em<b id="fAtu">—</b></div>
+  </div>
+ </div>
+ <div id="bannerIni"></div>
+ <div class="grid g4" id="kpisIni"></div>
+ <h3>Acesso rápido</h3>
+ <div class="grid g3" id="atalhos"></div>
+ <div class="nota">Critérios de alerta: <b>Tmáx &gt; 35 °C</b> e/ou <b>URmín &lt; 30%</b> em pelo menos uma estação. Os valores são os extremos do dia (00h–23h59, horário de Brasília) calculados a partir das medições horárias do INMET. Dados de estações automáticas são brutos, sem validação de consistência.</div>
+</section>
+
+<!-- 2 CALENDÁRIO -->
+<section class="tela" data-t="Calendário Situacional">
+ <div class="calhd">
+  <button class="btn sec" onclick="mesNav(-1)">◀ Mês anterior</button>
+  <h4 id="calTit">—</h4>
+  <button class="btn sec" onclick="mesNav(1)">Próximo mês ▶</button>
+ </div>
+ <div class="grid g4" id="kpisMes" style="margin-bottom:14px"></div>
+ <div class="cal" id="cal"></div>
+ <div class="calleg">
+  <span><i style="background:var(--normbg)"></i>Dentro dos parâmetros</span>
+  <span><i style="background:var(--calorbg);border-color:#F3A29A"></i>Tmáx &gt; 35 °C</span>
+  <span><i style="background:var(--secabg);border-color:#EBC66A"></i>URmín &lt; 30%</span>
+  <span><i style="background:linear-gradient(135deg,var(--calorbg) 50%,var(--secabg) 50%);border:2px solid var(--ambos)"></i>Ambos</span>
+  <span><i style="background:var(--semdado)"></i>Sem dados</span>
+  <span><span class="chip" style="background:var(--mut);color:#fff">P</span> parcial (dia em curso)</span>
+ </div>
+ <div class="nota">Cada dia mostra a <b>maior Tmáx</b> e a <b>menor URmín</b> entre todas as estações do RJ. Clique em um dia para ver as estações que ultrapassaram os parâmetros.</div>
+</section>
+
+<!-- 3 MAPA -->
+<section class="tela" data-t="Mapa das Estações">
+ <div class="ctrl">
+  <label>Data</label><select id="mData" onchange="desenhaMapa()"></select>
+  <div class="seg" id="mPar"><button data-p="t" class="on">Temp. Máxima (°C)</button><button data-p="u">Umid. Mínima (%)</button></div>
+  <label><input type="checkbox" id="mSoAl" onchange="desenhaMapa()"> só estações em alerta</label>
+ </div>
+ <div id="mapa"></div>
+ <div class="nota">Clique numa estação para ver os valores do dia. Contorno vermelho = estação acima do parâmetro de alerta.</div>
+</section>
+
+<!-- 4 ESTAÇÕES -->
+<section class="tela" data-t="Estações e Ranking">
+ <div class="ctrl"><label>Data</label><select id="eData" onchange="desenhaTabela()"></select>
+  <label>Ordenar por</label><select id="eOrd" onchange="desenhaTabela()"><option value="t">Maior Tmáx</option><option value="u">Menor URmín</option><option value="n">Nome</option></select></div>
+ <div class="tw"><table class="t" id="tab"></table></div>
+ <h3 id="serTit">Série histórica da estação</h3>
+ <div class="card"><div class="ctrl"><label>Estação</label><select id="sEst" onchange="desenhaSerie()"></select><label>Período</label><select id="sPer" onchange="desenhaSerie()"><option value="30">30 dias</option><option value="60">60 dias</option><option value="120">120 dias</option><option value="365">1 ano</option></select></div>
+ <div id="serie"></div></div>
+</section>
+
+<!-- 5 LANÇAMENTO -->
+<section class="tela" data-t="Lançamento Manual">
+ <div class="banner info"><div class="ic">✍️</div><div>Use esta tela enquanto a coleta automática não estiver ativa (sem token do INMET) ou para corrigir um dia. Os lançamentos ficam salvos <b>neste navegador</b>. Para publicar para todos, clique em <b>Baixar dados_inmet_rj.js</b> e suba o arquivo no GitHub no lugar do atual.</div></div>
+ <div class="grid g2">
+  <div class="card">
+   <h3>Lançar um dia</h3>
+   <div class="ctrl"><label>Data</label><input type="date" id="lData" onchange="carregaLanc()"><button class="btn sec" onclick="limpaLanc()">Limpar campos</button></div>
+   <div class="tw" style="max-height:470px;overflow:auto"><table class="t" id="lTab"></table></div>
+   <div class="ctrl" style="margin-top:10px"><button class="btn or" onclick="salvaLanc()">Salvar dia</button><span id="lMsg" class="small mut"></span></div>
+  </div>
+  <div class="card">
+   <h3>Importar vários dias (CSV)</h3>
+   <p class="small mut">Uma linha por estação e dia, separador <code>;</code>: <code>data;código;tmax;urmin</code>. Exemplo: <code>2026-12-01;A609;31,4;46</code></p>
+   <textarea id="csv" rows="7" style="width:100%" placeholder="2026-12-01;A609;31,4;46"></textarea>
+   <div class="ctrl" style="margin-top:8px"><button class="btn" onclick="importaCSV()">Importar</button><span id="cMsg" class="small mut"></span></div>
+   <h3>Publicar / backup</h3>
+   <div class="ctrl"><button class="btn or" onclick="exportaJS()">Baixar dados_inmet_rj.js</button><button class="btn sec" onclick="exportaCSV()">Baixar CSV</button></div>
+   <h3>Lançamentos neste navegador</h3>
+   <div id="lLista" class="small"></div>
+   <div class="ctrl" style="margin-top:10px"><button class="btn dg" onclick="apagaLocal()">Apagar lançamentos locais</button><button class="btn sec" onclick="entraDemo()">Ver demonstração (dados fictícios)</button></div>
+  </div>
+ </div>
+</section>
+
+<!-- 6 ROTINA -->
+<section class="tela" data-t="Rotina e Metodologia">
+ <div class="grid g2">
+  <div class="card">
+   <h3>Rotina diária automática</h3>
+   <ol class="num">
+    <li><b>07h17</b> — o GitHub consulta a API do INMET, consolida a Tmáx e a URmín do <b>dia anterior</b> em todas as estações automáticas do RJ e atualiza o painel.</li>
+    <li><b>17h17</b> — nova consulta com o <b>dia em curso (parcial)</b>, para alertar ainda no mesmo dia, após o pico de calor da tarde.</li>
+    <li>Se alguma estação passar de <b>35 °C</b> ou ficar abaixo de <b>30%</b>, o alerta sai automaticamente pelos canais configurados (Issue no GitHub com aviso por e-mail, Telegram e/ou e-mail institucional).</li>
+    <li>O Calendário Situacional, o mapa e o ranking são atualizados sozinhos, sem edição manual.</li>
+   </ol>
+   <div id="statusRot"></div>
+  </div>
+  <div class="card">
+   <h3>Metodologia</h3>
+   <div class="tw"><table class="t"><tr><th>Item</th><th>Definição</th></tr>
+    <tr><td>Fonte</td><td>INMET — estações meteorológicas automáticas do RJ</td></tr>
+    <tr><td>Temperatura máxima</td><td>Maior valor horário de TEM_MAX no dia</td></tr>
+    <tr><td>Umidade mínima</td><td>Menor valor horário de UMD_MIN no dia</td></tr>
+    <tr><td>Dia</td><td>00h00–23h59 de Brasília (INMET publica em UTC)</td></tr>
+    <tr><td>Alerta de calor</td><td>Tmáx &gt; 35 °C</td></tr>
+    <tr><td>Alerta de baixa umidade</td><td>URmín &lt; 30%</td></tr>
+    <tr><td>Dia incompleto</td><td>Menos de 18 medições horárias válidas: o valor aparece com a marca "x h"</td></tr>
+    <tr><td>Série histórica</td><td>Arquivos anuais do INMET (portal.inmet.gov.br/dadoshistoricos), mesma metodologia</td></tr>
+   </table></div>
+   <h3>Faixas de cor do mapa</h3>
+   <div id="legFaixas" class="small"></div>
+   <div class="nota">As faixas de cor servem apenas para leitura visual no painel. O critério de alerta é o definido acima.</div>
+  </div>
+ </div>
+</section>
+</main>
+
+<div class="modal" id="mod" onclick="if(event.target===this)fechaMod()"><div class="mbox"><button class="fx" onclick="fechaMod()">×</button><div id="modC"></div></div></div>
+
+<footer>
+ SEDEC-RJ · Secretaria de Estado de Defesa Civil do Rio de Janeiro · SUOP · GIGR-SEIF<br>
+ Fonte dos dados: Instituto Nacional de Meteorologia (INMET), estações automáticas. Dados brutos, sem validação de consistência.<br>
+ Documento de monitoramento, sujeito a ajustes. <span class="noprint">· <a href="#" onclick="window.print();return false">Imprimir</a></span>
+</footer>
+
+<script>
+"use strict";
+/* ===================== dados ===================== */
+const BASE = window.INMET_RJ_DATA || null;
+const LIM = (BASE && BASE.limites) || {tmax:35, umin:30};
+const ESTS = (BASE && BASE.estacoes) || [];
+const NOME = Object.fromEntries(ESTS.map(e=>[e.cod,e.nome]));
+const LS_KEY = 'inmetRJ_manual_v1';
+let DEMO = false, DIAS = {}, DATAS = [];
+
+function lsGet(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||'{}'); }catch(e){ return {}; } }
+function lsSet(o){ try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; }catch(e){ alert('Não foi possível salvar neste navegador. Use "Baixar dados_inmet_rj.js".'); return false; } }
+
+function montaDias(){
+  DIAS = {};
+  if(DEMO){ DIAS = geraDemo(); }
+  else {
+    const b = (BASE && BASE.dias) || {};
+    for(const d in b) DIAS[d] = {parcial:!!b[d].parcial, origem:b[d].origem||'INMET', v:{...b[d].v}};
+    const loc = lsGet();
+    for(const d in loc){
+      if(!DIAS[d]) DIAS[d] = {parcial:false, origem:'Manual', v:{}};
+      Object.assign(DIAS[d].v, loc[d]);
+      if(DIAS[d].origem!=='Manual') DIAS[d].origem += ' + Manual';
+    }
+  }
+  DATAS = Object.keys(DIAS).filter(d=>Object.keys(DIAS[d].v).length).sort();
+}
+
+/* demonstração — FICTÍCIA */
+function geraDemo(){
+  const out={}; let s=7;
+  const rnd=()=>{ s=(s*9301+49297)%233280; return s/233280; };
+  const hoje=hojeISO(); const base=addDias(hoje,-75);
+  for(let i=0;i<=75;i++){
+    const d=addDias(base,i), onda = Math.sin(i/6)*3 + (i>40&&i<48?4:0), seco=(i>20&&i<26)?-25:0;
+    const v={};
+    ESTS.forEach((e,k)=>{
+      const alt=e.alt||0;
+      const t= 30 + onda + rnd()*4 - alt/220 + (e.lon>-42.4&&e.lat>-22.2?2:0);
+      const u= 55 + seco + rnd()*20 + alt/80 - (e.lat>-22?8:0);
+      v[e.cod]=[+t.toFixed(1), Math.max(8,Math.min(98,Math.round(u))), 24];
+    });
+    out[d]={parcial:i===75, origem:'DEMONSTRAÇÃO', v};
+  }
+  return out;
+}
+
+/* ===================== utilidades ===================== */
+const pad=n=>String(n).padStart(2,'0');
+function hojeISO(){ const n=new Date(); return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate()); }
+function addDias(iso,k){ const [y,m,d]=iso.split('-').map(Number); const t=new Date(Date.UTC(y,m-1,d+k)); return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate()); }
+function br(iso){ if(!iso) return '—'; const [y,m,d]=iso.slice(0,10).split('-'); return d+'/'+m+'/'+y; }
+function fmt(v,dec=1){ return v==null||isNaN(v)?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
+function num(x){ if(x==null) return null; const s=String(x).trim().replace(',','.'); if(s==='') return null; const n=Number(s); return isNaN(n)?null:n; }
+const isT = t => t!=null && t>LIM.tmax;
+const isU = u => u!=null && u<LIM.umin;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function resumoDia(d){
+  const o=DIAS[d]; if(!o) return null;
+  let tMax=null,tCod=null,uMin=null,uCod=null; const alT=[],alU=[];
+  for(const c in o.v){ const [t,u]=o.v[c];
+    if(t!=null && (tMax==null||t>tMax)){tMax=t;tCod=c;}
+    if(u!=null && (uMin==null||u<uMin)){uMin=u;uCod=c;}
+    if(isT(t)) alT.push(c); if(isU(u)) alU.push(c); }
+  const n=Object.keys(o.v).length;
+  const st = alT.length&&alU.length?'ambos':alT.length?'calor':alU.length?'seca':n?'norm':'nd';
+  return {tMax,tCod,uMin,uCod,alT,alU,n,st,parcial:o.parcial,origem:o.origem};
+}
+
+/* faixas de cor (visualização) */
+const FT=[[-99,25,'#9EC9F0','≤ 25'],[25,30,'#BFE3B4','25 – 30'],[30,33,'#FFF08A','30 – 33'],[33,35,'#FFC266','33 – 35'],[35,38,'#FF7A45','35 – 38 (alerta)'],[38,40,'#E0301E','38 – 40 (alerta)'],[40,99,'#8E0F2E','≥ 40 (alerta)']];
+const FU=[[60,101,'#5B9BD5','≥ 60'],[40,60,'#A9CCE8','40 – 60'],[30,40,'#E3EFF9','30 – 40'],[20,30,'#FFD966','20 – 30 (alerta)'],[12,20,'#F59E0B','12 – 20 (alerta)'],[-1,12,'#B91C1C','< 12 (alerta)']];
+function corT(t){ for(const f of FT) if(t>f[0]&&t<=f[1]) return f[2]; return '#ccc'; }
+function corU(u){ for(const f of FU) if(u>=f[0]&&u<f[1]) return f[2]; return '#ccc'; }
+
+/* ===================== navegação ===================== */
+const TELAS=[...document.querySelectorAll('.tela')];
+let atual=0, mapa=null, camada=null, par='t';
+function montaNav(){
+  document.getElementById('nv').innerHTML = TELAS.map((t,i)=>`<button onclick="go(${i})"><span class="n">${i+1}</span>${t.dataset.t}</button>`).join('');
+  TELAS.forEach((t,i)=>{
+    const prev=i>0?`<button class="btn sec" onclick="go(${i-1})">◀ ${TELAS[i-1].dataset.t}</button>`:'<span></span>';
+    const next=i<TELAS.length-1?`<button class="btn" onclick="go(${i+1})">${TELAS[i+1].dataset.t} ▶</button>`:'<span></span>';
+    t.insertAdjacentHTML('beforeend',`<div class="nav2">${prev}${next}</div>`);
+  });
+}
+function go(i){
+  atual=i; TELAS.forEach((t,k)=>{t.classList.toggle('on',k===i);t.classList.toggle('so',k!==i);});
+  [...document.querySelectorAll('#nv button')].forEach((b,k)=>b.classList.toggle('on',k===i));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(TELAS[i].dataset.t.startsWith('Mapa')) iniMapa();
+  if(TELAS[i].dataset.t.startsWith('Lan')) carregaLanc();
+  try{ history.replaceState(null,'','#'+(i+1)); }catch(e){}
+}
+
+/* ===================== início ===================== */
+function kpi(v,l,s,cor){ return `<div class="kpi" style="border-top-color:${cor||'var(--navy)'}"><div class="v">${v}</div><div class="l">${l}</div>${s?`<div class="s">${s}</div>`:''}</div>`; }
+function desenhaInicio(){
+  const ult = DATAS[DATAS.length-1];
+  document.getElementById('fDia').textContent = ult? br(ult)+(DIAS[ult].parcial?' (parcial)':'') : 'sem dados';
+  document.getElementById('fEst').textContent = ESTS.length+' automáticas';
+  const auto = BASE && BASE.modo==='automatico';
+  const hist = BASE && BASE.modo==='historico';
+  document.getElementById('fModo').textContent = DEMO?'Demonstração':auto?'Automático (INMET)':hist?'Histórico INMET':'Manual';
+  document.getElementById('fAtu').textContent = DEMO?'—':(BASE&&BASE.atualizado? br(BASE.atualizado)+' '+BASE.atualizado.slice(11,16):'—');
+  const selo=document.getElementById('selo'); const bn=document.getElementById('bannerIni');
+  if(!ult){
+    selo.textContent='Sem dados'; selo.className='';
+    bn.innerHTML=`<div class="banner info"><div class="ic">ℹ️</div><div><b>Ainda não há dados no painel.</b> A coleta automática começa assim que o token do INMET for cadastrado no GitHub (veja a tela <a href="#" onclick="go(5);return false">Rotina e Metodologia</a>). Até lá, lance os valores na tela <a href="#" onclick="go(4);return false">Lançamento Manual</a> ou veja a <a href="#" onclick="entraDemo();return false">demonstração com dados fictícios</a>.</div></div>`;
+    document.getElementById('kpisIni').innerHTML = kpi('—','Tmáx do estado')+kpi('—','URmín do estado')+kpi('—','Estações em alerta')+kpi('—','Dias com alerta no mês');
+    return;
+  }
+  const r=resumoDia(ult); const al=[...new Set([...r.alT,...r.alU])];
+  const avisoHist = (!DEMO && BASE && BASE.modo==='historico') ? `<div class="banner info"><div class="ic">🗂️</div><div><b>Dados reais do INMET de ${br(BASE.historico.inicio)} a ${br(BASE.historico.fim)}</b> (arquivos históricos anuais, publicados com atraso). Os dias seguintes entram automaticamente quando o token da API do INMET for cadastrado.</div></div>` : '';
+  selo.textContent = al.length? `ALERTA · ${br(ult)}` : `Sem alerta · ${br(ult)}`; selo.className = al.length?'al':'';
+  if(al.length){
+    const lst = al.map(c=>{const [t,u]=DIAS[ult].v[c]; return `<b>${esc(NOME[c]||c)}</b> (${[isT(t)?fmt(t)+' °C':null,isU(u)?fmt(u,0)+'%':null].filter(Boolean).join(' · ')})`;}).join('; ');
+    bn.innerHTML=avisoHist+`<div class="banner al"><div class="ic">⚠️</div><div><b>ALERTA em ${br(ult)}${r.parcial?' (parcial)':''}:</b> ${al.length} estação(ões) fora dos parâmetros — ${lst}.</div></div>`;
+  } else bn.innerHTML=avisoHist+`<div class="banner ok"><div class="ic">✅</div><div><b>${br(ult)}${r.parcial?' (parcial)':''}:</b> nenhuma estação acima de ${LIM.tmax} °C nem abaixo de ${LIM.umin}% de umidade.</div></div>`;
+  const mes=ult.slice(0,7); let dm=0; DATAS.filter(d=>d.startsWith(mes)).forEach(d=>{const x=resumoDia(d); if(x.st!=='norm'&&x.st!=='nd') dm++;});
+  document.getElementById('kpisIni').innerHTML =
+    kpi(fmt(r.tMax)+' °C','Tmáx do estado', esc(NOME[r.tCod]||'—'), isT(r.tMax)?'var(--red)':'var(--orange)')+
+    kpi(fmt(r.uMin,0)+'%','URmín do estado', esc(NOME[r.uCod]||'—'), isU(r.uMin)?'var(--yel)':'var(--blue)')+
+    kpi(al.length+' / '+r.n,'Estações em alerta', `calor: ${r.alT.length} · baixa umidade: ${r.alU.length}`, al.length?'var(--red)':'var(--ok)')+
+    kpi(dm,'Dias com alerta no mês', new Date(mes+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}), 'var(--navy2)');
+}
+function desenhaAtalhos(){
+  const d=['Dias com alerta marcados em cores, mês a mês','Valores do dia em cada estação, no mapa do RJ','Ranking das estações e série histórica de cada uma','Registrar valores enquanto a coleta automática não estiver ativa','Como a rotina diária e os alertas funcionam'];
+  document.getElementById('atalhos').innerHTML = TELAS.slice(1).map((t,i)=>`<div class="card atal" onclick="go(${i+1})"><b>${i+2}. ${t.dataset.t}</b><span>${d[i]}</span></div>`).join('');
+}
+
+/* ===================== calendário ===================== */
+let calMes=null;
+function mesNav(k){ const [y,m]=calMes.split('-').map(Number); const t=new Date(Date.UTC(y,m-1+k,1)); calMes=t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1); desenhaCal(); }
+function desenhaCal(){
+  if(!calMes) calMes=(DATAS[DATAS.length-1]||hojeISO()).slice(0,7);
+  const [y,m]=calMes.split('-').map(Number);
+  const tit=new Date(Date.UTC(y,m-1,15)).toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}); document.getElementById('calTit').textContent=tit.charAt(0).toUpperCase()+tit.slice(1);
+  const pri=new Date(Date.UTC(y,m-1,1)).getUTCDay(), nd=new Date(Date.UTC(y,m,0)).getUTCDate(), hoje=hojeISO();
+  let h=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>`<div class="dow">${x}</div>`).join('');
+  for(let i=0;i<pri;i++) h+='<div class="dia vazio"></div>';
+  let cT=0,cU=0,cA=0,cN=0,tM=null,tD=null,uM=null,uD=null;
+  for(let d=1;d<=nd;d++){
+    const iso=`${calMes}-${pad(d)}`; const r=resumoDia(iso);
+    let cls='dia', x='';
+    if(r&&r.n){ cls+=' '+r.st;
+      x=`<div class="x"><span class="lb">Tmáx </span><b class="${isT(r.tMax)?'val t':''}">${fmt(r.tMax)}°</b><br><span class="lb">URmín </span><b class="${isU(r.uMin)?'val u':''}">${fmt(r.uMin,0)}%</b></div>`;
+      if(r.st==='calor')cT++; else if(r.st==='seca')cU++; else if(r.st==='ambos')cA++; cN++;
+      if(r.tMax!=null&&(tM==null||r.tMax>tM)){tM=r.tMax;tD=iso;} if(r.uMin!=null&&(uM==null||r.uMin<uM)){uM=r.uMin;uD=iso;}
+    }
+    if(iso===hoje) cls+=' hoje';
+    const tags = r&&r.n? `<div class="tags">${r.alT.length?`<span class="tag t" title="Estações com Tmáx > 35 °C">T ${r.alT.length}</span>`:''}${r.alU.length?`<span class="tag u" title="Estações com URmín < 30%">U ${r.alU.length}</span>`:''}${r.parcial?'<span class="tag p">P</span>':''}</div>`:'';
+    h+=`<div class="${cls}" onclick="abreDia('${iso}')"><div class="d">${d}</div>${tags}${x}</div>`;
+  }
+  document.getElementById('cal').innerHTML=h;
+  document.getElementById('kpisMes').innerHTML =
+    kpi(cT+cA,'Dias com Tmáx > 35 °C', cA?`${cA} deles também com URmín < 30%`:'', 'var(--red)')+
+    kpi(cU+cA,'Dias com URmín < 30%','', 'var(--yel)')+
+    kpi(tM==null?'—':fmt(tM)+' °C','Maior Tmáx do mês', tD?br(tD):'', 'var(--orange)')+
+    kpi(uM==null?'—':fmt(uM,0)+'%','Menor URmín do mês', uD?br(uD)+` · ${cN} dias com dados`:'', 'var(--blue)');
+}
+function abreDia(iso){
+  const r=resumoDia(iso);
+  if(!r||!r.n){ abreMod(`<h4>${br(iso)}</h4><p class="mut">Sem dados para este dia.</p><button class="btn or" onclick="fechaMod();document.getElementById('lData').value='${iso}';go(4)">Lançar valores deste dia</button>`); return; }
+  const linhas = Object.entries(DIAS[iso].v).sort((a,b)=>(b[1][0]??-99)-(a[1][0]??-99)).map(([c,[t,u,nh]])=>{
+    const ch = (isT(t)?'<span class="chip t">Calor</span> ':'')+(isU(u)?'<span class="chip u">Baixa umidade</span>':'')||'<span class="chip ok">Normal</span>';
+    return `<tr><td>${esc(NOME[c]||c)} <span class="mut small">${c}</span>${nh!=null&&nh<18?` <span class="chip nd" title="Dia com poucas medições horárias válidas">${nh} h</span>`:''}</td><td class="val ${isT(t)?'t':''}">${fmt(t)}</td><td class="val ${isU(u)?'u':''}">${fmt(u,0)}</td><td>${ch}</td></tr>`;}).join('');
+  const al=new Set([...r.alT,...r.alU]).size;
+  abreMod(`<h4>${br(iso)} ${r.parcial?'<span class="chip nd">parcial</span>':''}</h4>
+   <p class="small mut">${r.n} estações com dados · origem: ${esc(r.origem)} · <b style="color:${al?'var(--red)':'var(--ok)'}">${al?al+' em alerta':'nenhuma em alerta'}</b></p>
+   <div class="tw"><table class="t"><tr><th>Estação</th><th>Tmáx (°C)</th><th>URmín (%)</th><th>Situação</th></tr>${linhas}</table></div>
+   <div class="ctrl" style="margin-top:12px"><button class="btn" onclick="fechaMod();verNoMapa('${iso}')">Ver no mapa</button></div>`);
+}
+function abreMod(h){ document.getElementById('modC').innerHTML=h; document.getElementById('mod').classList.add('on'); }
+function fechaMod(){ document.getElementById('mod').classList.remove('on'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') fechaMod(); });
+
+/* ===================== mapa ===================== */
+function opcoesDatas(sel){
+  const s=document.getElementById(sel), cur=s.value;
+  s.innerHTML = DATAS.length? DATAS.slice().reverse().map(d=>{const r=resumoDia(d);const a=r.alT.length+r.alU.length;return `<option value="${d}">${br(d)}${DIAS[d].parcial?' (parcial)':''}${a?' ⚠':''}</option>`;}).join('') : '<option value="">sem dados</option>';
+  if(cur && DATAS.includes(cur)) s.value=cur;
+}
+function iniMapa(){
+  if(!window.L){ document.getElementById('mapa').innerHTML='<div class="banner info" style="margin:12px">Não foi possível carregar o mapa (sem acesso à internet).</div>'; return; }
+  if(!mapa){
+    mapa=L.map('mapa',{zoomControl:true}).setView([-22.25,-42.75],8);
+    const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar'}),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:18}),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:18})]);
+    const rua=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'});
+    sat.addTo(mapa);
+    L.control.layers({'Mapa (ruas)':rua,'Satélite':sat},{},{position:'topright'}).addTo(mapa);
+    L.control.scale({imperial:false}).addTo(mapa);
+    camada=L.layerGroup().addTo(mapa);
+    const lg=L.control({position:'bottomright'}); lg.onAdd=()=>{const d=L.DomUtil.create('div','leg');d.id='mLeg';return d;}; lg.addTo(mapa);
+    document.querySelectorAll('#mPar button').forEach(b=>b.onclick=()=>{par=b.dataset.p;document.querySelectorAll('#mPar button').forEach(x=>x.classList.toggle('on',x===b));desenhaMapa();});
+  }
+  setTimeout(()=>{mapa.invalidateSize();desenhaMapa();},60);
+}
+function desenhaMapa(){
+  if(!mapa) return; camada.clearLayers();
+  const d=document.getElementById('mData').value, so=document.getElementById('mSoAl').checked;
+  const v=(DIAS[d]&&DIAS[d].v)||{};
+  ESTS.forEach(e=>{
+    const x=v[e.cod]; const t=x?x[0]:null, u=x?x[1]:null;
+    const val= par==='t'?t:u; const al=par==='t'?isT(t):isU(u);
+    if(so && !(isT(t)||isU(u))) return;
+    const cor = val==null?'#D0D5DD': par==='t'?corT(val):corU(val);
+    const txt = val==null?'s/d': par==='t'?fmt(val):fmt(val,0);
+    const fg = (par==='t'&&val>=38)||(par==='u'&&val!=null&&val<20)||(par==='u'&&val>=60)?'#fff':'#111';
+    const ic=L.divIcon({className:'',html:`<div class="mk ${al?'al':''}" style="background:${cor};color:${fg}">${txt}</div>`,iconSize:null,iconAnchor:[18,10]});
+    L.marker([e.lat,e.lon],{icon:ic}).addTo(camada).bindPopup(`<div class="pp"><h4>${esc(e.nome)}</h4><table>
+      <tr><td>Código</td><td>${e.cod}</td></tr><tr><td>Data</td><td>${br(d)}${DIAS[d]&&DIAS[d].parcial?' (parcial)':''}</td></tr>
+      <tr><td>Tmáx</td><td><b style="color:${isT(t)?'#DC2626':'inherit'}">${fmt(t)} °C</b></td></tr>
+      <tr><td>URmín</td><td><b style="color:${isU(u)?'#B7791F':'inherit'}">${fmt(u,0)} %</b></td></tr>
+      <tr><td>Altitude</td><td>${e.alt!=null?fmt(e.alt,0)+' m':'—'}</td></tr>
+      <tr><td>Situação</td><td>${isT(t)||isU(u)?'<b style="color:#DC2626">ALERTA</b>':x?'Dentro dos parâmetros':'Sem dados'}</td></tr></table></div>`);
+  });
+  const F=par==='t'?FT:FU;
+  document.getElementById('mLeg').innerHTML=`<b>${par==='t'?'Temp. máxima (°C)':'Umid. mínima (%)'}</b><br>`+F.slice().reverse().map(f=>`<i style="background:${f[2]}"></i>${f[3]}`).join('<br>')+'<br><i style="background:#D0D5DD"></i>sem dados';
+}
+function verNoMapa(iso){ go(2); setTimeout(()=>{document.getElementById('mData').value=iso;desenhaMapa();},120); }
+
+/* ===================== estações ===================== */
+function desenhaTabela(){
+  const d=document.getElementById('eData').value, o=document.getElementById('eOrd').value;
+  const v=(DIAS[d]&&DIAS[d].v)||{};
+  let rows=ESTS.map(e=>({e,t:v[e.cod]?v[e.cod][0]:null,u:v[e.cod]?v[e.cod][1]:null,n:v[e.cod]?v[e.cod][2]:null}));
+  rows.sort((a,b)=> o==='n'? a.e.nome.localeCompare(b.e.nome) : o==='t'? (b.t??-99)-(a.t??-99) : (a.u??999)-(b.u??999));
+  document.getElementById('tab').innerHTML='<tr><th>#</th><th>Estação</th><th>Código</th><th>Tmáx (°C)</th><th>URmín (%)</th><th>Situação</th><th>Alt. (m)</th></tr>'+
+   rows.map((r,i)=>{const ch=r.t==null&&r.u==null?'<span class="chip nd">Sem dados</span>':((isT(r.t)?'<span class="chip t">Calor</span> ':'')+(isU(r.u)?'<span class="chip u">Baixa umidade</span>':'')||'<span class="chip ok">Normal</span>');
+    return `<tr class="clk" onclick="document.getElementById('sEst').value='${r.e.cod}';desenhaSerie();document.getElementById('serTit').scrollIntoView({behavior:'smooth'})"><td>${i+1}</td><td>${esc(r.e.nome)}</td><td>${r.e.cod}</td><td class="val ${isT(r.t)?'t':''}">${fmt(r.t)}</td><td class="val ${isU(r.u)?'u':''}">${fmt(r.u,0)}</td><td>${ch}</td><td>${r.e.alt!=null?fmt(r.e.alt,0):'—'}</td></tr>`;}).join('');
+}
+function desenhaSerie(){
+  const c=document.getElementById('sEst').value, per=+document.getElementById('sPer').value;
+  const fim=DATAS[DATAS.length-1]||hojeISO(), ini=addDias(fim,-per+1);
+  const pts=[]; for(let i=0;i<per;i++){const d=addDias(ini,i);const x=DIAS[d]&&DIAS[d].v[c];pts.push({d,t:x?x[0]:null,u:x?x[1]:null});}
+  document.getElementById('serTit').textContent='Série histórica · '+(NOME[c]||c);
+  const W=1100,H=170,ml=46,mr=14,mt=14,mb=26, n=pts.length, X=i=>ml+(W-ml-mr)*(n<2?0:i/(n-1));
+  function graf(key,min,max,lim,cor,un,limTxt,acima){
+    const Y=v=>mt+(H-mt-mb)*(1-(v-min)/(max-min));
+    let p='',seg=[]; pts.forEach((q,i)=>{ if(q[key]!=null){seg.push(`${X(i).toFixed(1)},${Y(q[key]).toFixed(1)}`);} else if(seg.length){p+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${cor}" stroke-width="2"/>`;seg=[];} });
+    if(seg.length) p+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${cor}" stroke-width="2"/>`;
+    const dots=pts.map((q,i)=>q[key]==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(q[key]).toFixed(1)}" r="${(acima?q[key]>lim:q[key]<lim)?4:2.2}" fill="${(acima?q[key]>lim:q[key]<lim)?'#DC2626':cor}"><title>${br(q.d)}: ${fmt(q[key],key==='t'?1:0)} ${un}</title></circle>`).join('');
+    let gy=''; for(let k=0;k<=4;k++){const v=min+(max-min)*k/4;gy+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#EDF1F6"/><text x="${ml-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="#5B6676">${Math.round(v)}</text>`;}
+    const step=Math.max(1,Math.round(n/8)); let gx=''; for(let i=0;i<n;i+=step) gx+=`<text x="${X(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="#5B6676">${br(pts[i].d).slice(0,5)}</text>`;
+    return `<div class="small" style="font-weight:700;color:var(--navy);margin:6px 0 2px">${key==='t'?'Temperatura máxima (°C)':'Umidade mínima (%)'}</div>
+    <svg class="ser" viewBox="0 0 ${W} ${H}" role="img">${gy}<line x1="${ml}" x2="${W-mr}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="#DC2626" stroke-dasharray="6 4" stroke-width="1.5"/><text x="${W-mr}" y="${Y(lim)-5}" font-size="11" text-anchor="end" fill="#DC2626">${limTxt}</text>${p}${dots}${gx}</svg>`;
+  }
+  const ts=pts.map(p=>p.t).filter(v=>v!=null), us=pts.map(p=>p.u).filter(v=>v!=null);
+  if(!ts.length&&!us.length){ document.getElementById('serie').innerHTML='<p class="mut">Sem dados desta estação no período.</p>'; return; }
+  const tmin=Math.min(20,...ts)-1,tmax=Math.max(40,...ts)+1;
+  document.getElementById('serie').innerHTML = graf('t',Math.floor(tmin),Math.ceil(tmax),LIM.tmax,'#FF6E1F','°C','limite 35 °C',true)+graf('u',0,100,LIM.umin,'#2896E1','%','limite 30%',false);
+}
+
+/* ===================== lançamento manual ===================== */
+function carregaLanc(){
+  const inp=document.getElementById('lData'); if(!inp.value) inp.value=addDias(hojeISO(),-1);
+  const d=inp.value; const v=(DIAS[d]&&DIAS[d].v)||{};
+  document.getElementById('lTab').innerHTML='<tr><th>Estação</th><th>Tmáx (°C)</th><th>URmín (%)</th></tr>'+ESTS.map(e=>{const x=v[e.cod]||[];
+    return `<tr><td>${esc(e.nome)} <span class="mut small">${e.cod}</span></td><td><input type="number" step="0.1" min="-10" max="50" data-c="${e.cod}" data-k="t" value="${x[0]??''}"></td><td><input type="number" step="1" min="0" max="100" data-c="${e.cod}" data-k="u" value="${x[1]??''}"></td></tr>`;}).join('');
+  document.getElementById('lMsg').textContent=''; listaLocal();
+}
+function limpaLanc(){ document.querySelectorAll('#lTab input').forEach(i=>i.value=''); }
+function salvaLanc(){
+  if(DEMO){ alert('Saia da demonstração antes de lançar dados reais.'); return; }
+  const d=document.getElementById('lData').value; if(!d){alert('Informe a data.');return;}
+  const v={}; let erro='';
+  document.querySelectorAll('#lTab input').forEach(i=>{ const n=num(i.value); if(n==null) return;
+    if(i.dataset.k==='t'&&(n<-10||n>50)) erro='Temperatura fora da faixa plausível em '+i.dataset.c;
+    if(i.dataset.k==='u'&&(n<0||n>100)) erro='Umidade fora de 0–100% em '+i.dataset.c;
+    v[i.dataset.c]=v[i.dataset.c]||[null,null,null]; v[i.dataset.c][i.dataset.k==='t'?0:1]=n; });
+  if(erro){alert(erro);return;}
+  const loc=lsGet(); if(Object.keys(v).length) loc[d]=v; else delete loc[d];
+  if(lsSet(loc)){ atualizaTudo(); document.getElementById('lMsg').textContent=`Salvo: ${br(d)} · ${Object.keys(v).length} estações.`; }
+}
+function importaCSV(){
+  if(DEMO){ alert('Saia da demonstração antes de importar.'); return; }
+  const loc=lsGet(); let ok=0,ign=0;
+  document.getElementById('csv').value.split(/\r?\n/).forEach(l=>{ const p=l.split(/[;\t]/).map(s=>s.trim()); if(p.length<3) {if(l.trim())ign++;return;}
+    let d=p[0]; if(/^\d{2}\/\d{2}\/\d{4}$/.test(d)) d=d.split('/').reverse().join('-');
+    const c=p[1].toUpperCase(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!NOME[c]){ign++;return;}
+    const t=num(p[2]),u=num(p[3]); loc[d]=loc[d]||{}; loc[d][c]=[t,u,null]; ok++; });
+  if(lsSet(loc)){ atualizaTudo(); document.getElementById('cMsg').textContent=`${ok} linhas importadas${ign?`, ${ign} ignoradas (data ou código inválido)`:''}.`; }
+}
+function listaLocal(){
+  const loc=lsGet(), ds=Object.keys(loc).sort().reverse();
+  document.getElementById('lLista').innerHTML = ds.length? ds.map(d=>`<span class="chip nd" style="margin:2px">${br(d)} · ${Object.keys(loc[d]).length} est.</span>`).join('') : '<span class="mut">Nenhum lançamento neste navegador.</span>';
+}
+function apagaLocal(){ if(confirm('Apagar todos os lançamentos manuais salvos neste navegador?')){ lsSet({}); atualizaTudo(); carregaLanc(); } }
+function baixa(nome,txt,tipo){ const b=new Blob([txt],{type:tipo}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+function exportaJS(){
+  if(DEMO){ alert('A demonstração não pode ser exportada.'); return; }
+  const out=JSON.parse(JSON.stringify(BASE||{versao:1,modo:'manual',limites:LIM,estacoes:ESTS,dias:{},notificados:[]}));
+  out.dias=out.dias||{};
+  const loc=lsGet(); for(const d in loc){ out.dias[d]=out.dias[d]||{parcial:false,origem:'Manual',v:{}}; Object.assign(out.dias[d].v,loc[d]); if(!/Manual/.test(out.dias[d].origem)) out.dias[d].origem+=' + Manual'; }
+  const n=new Date(); out.atualizado=hojeISO()+'T'+pad(n.getHours())+':'+pad(n.getMinutes());
+  baixa('dados_inmet_rj.js','window.INMET_RJ_DATA = '+JSON.stringify(out,null,1)+';\n','text/javascript');
+}
+function exportaCSV(){
+  let s='data;codigo;estacao;tmax_c;urmin_pct;alerta\n';
+  DATAS.forEach(d=>{ for(const c in DIAS[d].v){ const [t,u]=DIAS[d].v[c]; s+=`${d};${c};${NOME[c]||''};${t??''};${u??''};${[isT(t)?'calor':'',isU(u)?'baixa umidade':''].filter(Boolean).join('+')}\n`; } });
+  baixa('monitoramento_tmax_urmin_rj.csv','﻿'+s.replace(/\./g,','),'text/csv');
+}
+
+/* ===================== demonstração ===================== */
+function entraDemo(){ DEMO=true; document.getElementById('demoBar').style.display='block'; calMes=null; atualizaTudo(); go(1); }
+function sairDemo(){ DEMO=false; document.getElementById('demoBar').style.display='none'; calMes=null; atualizaTudo(); go(0); }
+
+/* ===================== rotina ===================== */
+function desenhaRotina(){
+  const auto=BASE&&BASE.modo==='automatico';
+  document.getElementById('statusRot').innerHTML = !BASE? '<div class="banner al"><div class="ic">⚠️</div><div>Arquivo <code>dados_inmet_rj.js</code> não encontrado. Ele deve ficar na mesma pasta do <code>index.html</code>.</div></div>'
+   : auto? `<div class="banner ok"><div class="ic">🟢</div><div><b>Coleta automática ativa.</b> Última atualização: ${br(BASE.atualizado)} ${String(BASE.atualizado).slice(11,16)}.</div></div>`
+   : BASE.modo==='historico'? `<div class="banner info"><div class="ic">🗂️</div><div><b>Série histórica real carregada</b> (${br(BASE.historico.inicio)} a ${br(BASE.historico.fim)}), a partir dos arquivos anuais de dados históricos do INMET, que são públicos. O INMET publica esses arquivos com atraso de algumas semanas. Para a <b>rotina diária</b>, com alerta no mesmo dia, é necessário o token da API (secret <code>INMET_TOKEN</code>).</div></div>`
+   : `<div class="banner info"><div class="ic">🟡</div><div><b>Modo manual.</b> A coleta automática passa a funcionar quando o token da API do INMET for cadastrado no GitHub como secret <code>INMET_TOKEN</code> (instruções no arquivo LEIAME.md).</div></div>`;
+  document.getElementById('legFaixas').innerHTML='<b>Temperatura máxima</b><br>'+FT.map(f=>`<span style="display:inline-block;margin:2px 8px 2px 0"><i style="display:inline-block;width:14px;height:12px;border-radius:3px;background:${f[2]};vertical-align:-1px;margin-right:4px;border:1px solid #ccc"></i>${f[3]}</span>`).join('')+
+   '<br><b>Umidade mínima</b><br>'+FU.map(f=>`<span style="display:inline-block;margin:2px 8px 2px 0"><i style="display:inline-block;width:14px;height:12px;border-radius:3px;background:${f[2]};vertical-align:-1px;margin-right:4px;border:1px solid #ccc"></i>${f[3]}</span>`).join('');
+}
+
+/* ===================== inicialização ===================== */
+function atualizaTudo(){
+  montaDias(); desenhaInicio(); desenhaCal(); opcoesDatas('mData'); opcoesDatas('eData');
+  document.getElementById('sEst').innerHTML=ESTS.map(e=>`<option value="${e.cod}">${esc(e.nome)}</option>`).join('');
+  desenhaTabela(); desenhaSerie(); desenhaRotina(); listaLocal(); if(mapa) desenhaMapa();
+}
+montaNav(); desenhaAtalhos(); atualizaTudo();
+const h=parseInt((location.hash||'#1').slice(1)); go(h>=1&&h<=TELAS.length?h-1:0);
+</script>
+</body>
+</html>
